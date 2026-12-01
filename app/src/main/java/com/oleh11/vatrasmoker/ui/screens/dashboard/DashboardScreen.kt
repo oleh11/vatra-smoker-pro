@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oleh11.vatrasmoker.R
 import com.oleh11.vatrasmoker.data.model.SmokerPowerMode
+import com.oleh11.vatrasmoker.data.model.SmokerState
 import com.oleh11.vatrasmoker.ui.components.ConnectionStatusBadge
 import com.oleh11.vatrasmoker.ui.components.LiveCookChart
 import com.oleh11.vatrasmoker.ui.components.ProbeCard
@@ -396,11 +397,15 @@ fun DashboardScreen(
             // Smoke Level Dial
             item {
                 Column {
+                    // Locked by the temperature on the grill, or one being picked but not yet sent
+                    val smokeAllowed = SmokerState.smokeSelectable(maxOf(state.targetChamberTempF, pendingTempF))
                     SmokeDial(
                         smokeLevel = pendingSmoke,
-                        onLevelChange = { pendingSmoke = it }
+                        onLevelChange = { pendingSmoke = it },
+                        lockedReason = if (smokeAllowed) null else
+                            "Set ${state.temperatureUnit.format(SmokerState.SMOKE_MAX_TEMP_F)} or lower to choose a smoke level."
                     )
-                    if (pendingSmoke != state.smokeLevel) {
+                    if (smokeAllowed && pendingSmoke != state.smokeLevel) {
                         Spacer(modifier = Modifier.height(10.dp))
                         ConfirmBar(
                             label = "Confirm smoke level $pendingSmoke",

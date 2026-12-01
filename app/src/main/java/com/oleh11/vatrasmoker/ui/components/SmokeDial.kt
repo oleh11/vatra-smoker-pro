@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -49,8 +50,11 @@ import com.oleh11.vatrasmoker.ui.theme.TextWhite
 fun SmokeDial(
     smokeLevel: Int,
     onLevelChange: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Why the level cannot be picked right now; null when it can. */
+    lockedReason: String? = null
 ) {
+    val enabled = lockedReason == null
     Card(
         shape = RoundedCornerShape(28.dp),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp),
@@ -81,9 +85,9 @@ fun SmokeDial(
                 }
 
                 Text(
-                    text = "LEVEL $smokeLevel / 10",
+                    text = if (enabled) "LEVEL $smokeLevel / 10" else "UNAVAILABLE",
                     style = MaterialTheme.typography.titleMedium,
-                    color = FlameOrange,
+                    color = if (enabled) FlameOrange else TextGray,
                     fontWeight = FontWeight.ExtraBold
                 )
             }
@@ -91,7 +95,7 @@ fun SmokeDial(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = when {
+                text = lockedReason ?: when {
                     smokeLevel <= 3 -> "Light Smoke (Poultry, Delicate Fish, Mild BBQ)"
                     smokeLevel <= 7 -> "Medium Wood Smoke (Pork Shoulder, Ribs, Sausage)"
                     else -> "Heavy Smoke (Texas Brisket, Beef Ribs, Heavy Bark)"
@@ -105,6 +109,7 @@ fun SmokeDial(
             // Interactive Smoke Slider
             Slider(
                 value = smokeLevel.toFloat(),
+                enabled = enabled,
                 onValueChange = { newVal ->
                     onLevelChange(newVal.toInt().coerceIn(1, 10))
                 },
@@ -126,7 +131,7 @@ fun SmokeDial(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 (1..10).forEach { level ->
-                    val isSelected = level == smokeLevel
+                    val isSelected = enabled && level == smokeLevel
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -138,7 +143,8 @@ fun SmokeDial(
                                 color = if (isSelected) Accent else Color.Transparent,
                                 shape = RoundedCornerShape(8.dp)
                             )
-                            .clickable { onLevelChange(level) }
+                            .alpha(if (enabled) 1f else 0.4f)
+                            .clickable(enabled = enabled) { onLevelChange(level) }
                     ) {
                         Text(
                             text = level.toString(),

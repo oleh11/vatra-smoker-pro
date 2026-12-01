@@ -31,6 +31,10 @@ class SmokerRepositoryImpl(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 ) : SmokerRepository {
 
+    private companion object {
+        const val KEY_LAST_GRILL = "last_grill_address"
+    }
+
     private val bleManager = BleManager(context, scope)
     private val simulatorEngine = MockSmokerEngine(scope)
 
@@ -83,6 +87,9 @@ class SmokerRepositoryImpl(
         }
         scope.launch {
             bleManager.connectionState.collect { connState ->
+                if (connState is ConnectionState.Connected) {
+                    prefs.edit().putString(KEY_LAST_GRILL, connState.address).apply()
+                }
                 if (!_isSimulatorMode.value) {
                     _connectionState.value = connState
                 }
@@ -150,8 +157,15 @@ class SmokerRepositoryImpl(
         if (_isSimulatorMode.value) {
             _connectionState.value = ConnectionState.Disconnected
         } else {
+            // Disconnecting on purpose also stops the app reconnecting on its own
+            prefs.edit().remove(KEY_LAST_GRILL).apply()
             bleManager.disconnect()
         }
+    }
+
+    override fun reconnectLastGrill() {
+        if (_isSimulatorMode.value) return
+        prefs.getString(KEY_LAST_GRILL, null)?.let { bleManager.reconnect(it) }
     }
 
     override fun setSimulatorMode(enabled: Boolean) {
@@ -203,6 +217,13 @@ class SmokerRepositoryImpl(
     }
 
     override fun setSmokeLevel(level: Int) {
+        // Read the source directly: it already holds a temperature that was set a moment ago
+        val source = if (_isSimulatorMode.value) simulatorEngine.state else bleManager.smokerState
+        if (isLinked() && !SmokerState.smokeSelectable(source.value.targetChamberTempF)) {
+            val limit = temperatureUnit.format(SmokerState.SMOKE_MAX_TEMP_F)
+            _changeMessages.trySend("Smoke level can only be set at $limit or below. Nothing was changed.")
+            return
+        }
         change(
             "smoke level $level",
             simulate = { simulatorEngine.setSmokeLevel(level) },

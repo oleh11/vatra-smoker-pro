@@ -35,6 +35,8 @@ interface SmokerRepository {
     fun startScan()
     fun stopScan()
     fun connectBle(device: BluetoothDevice)
+    /** Connects to the last used grill, if there is one and no link is up. */
+    fun reconnectLastGrill()
     fun disconnect()
     fun setSimulatorMode(enabled: Boolean)
 
