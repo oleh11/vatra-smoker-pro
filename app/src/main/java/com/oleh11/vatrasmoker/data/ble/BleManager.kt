@@ -1,5 +1,6 @@
 package com.oleh11.vatrasmoker.data.ble
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -19,6 +20,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import com.oleh11.vatrasmoker.data.model.CommandResult
@@ -94,6 +96,8 @@ class BleManager(
     val rawIncomingHex: StateFlow<List<String>> = _rawIncomingHex.asStateFlow()
 
     private var isScanning = false
+    // Grill to connect to as soon as the current scan sees it
+    @Volatile private var reconnectAddress: String? = null
     private var scanTimeoutJob: Job? = null
 
     // Android allows only one GATT operation in flight. Each operation holds this lock
@@ -208,7 +212,30 @@ class BleManager(
         _debugLogs.value = listOf("[CLEAR] Logs cleared at ${dateFormat.format(Date())}")
     }
 
+    /**
+     * Looks for a previously used grill and connects when it is seen. Does nothing when
+     * a link is already up or being set up, or when scanning is not possible right now.
+     */
+    fun reconnect(address: String) {
+        val state = _connectionState.value
+        if (state !is ConnectionState.Disconnected && state !is ConnectionState.Error) return
+        if (!isBluetoothEnabled || !hasBluetoothPermissions()) return
+        logDebug("🔁 Looking for the last used grill [$address]...")
+        startScan()
+        if (isScanning) reconnectAddress = address
+    }
+
+    private fun hasBluetoothPermissions(): Boolean {
+        val needed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            listOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        return needed.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+    }
+
     fun startScan(timeoutMs: Long = 20000) {
+        stopScan() // Android rejects a second scan while one is running
         if (!isBluetoothEnabled) {
             logDebug("❌ Scan Aborted: Bluetooth is turned OFF on this phone!")
             _connectionState.value = ConnectionState.Error("Bluetooth is turned OFF. Please turn on Bluetooth.")
@@ -246,6 +273,7 @@ class BleManager(
     }
 
     fun stopScan() {
+        reconnectAddress = null
         if (!isScanning) return
         try {
             scanner?.stopScan(scanCallback)
@@ -276,6 +304,10 @@ class BleManager(
         override fun onScanResult(callbackType: Int, result: ScanResult?) {
             val found = result ?: return
             val device = found.device
+            if (device.address == reconnectAddress) {
+                connect(device)
+                return
+            }
             val name = device.name ?: found.scanRecord?.deviceName
             val isGrill = isGrillResult(found)
             if (!isGrill && name.isNullOrBlank()) return

@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        (application as SmokerApp).repository.reconnectLastGrill()
         (application as SmokerApp).syncStatusNotification()
     }
 

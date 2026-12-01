@@ -22,6 +22,13 @@ data class SmokerState(
     val activeProbes: List<MeatProbe>
         get() = listOf(probe1, probe2, probe3, probe4).filter { it.isConnected }
 
+    companion object {
+        /** The grill only regulates smoke up to this set temperature. */
+        const val SMOKE_MAX_TEMP_F = 350
+
+        fun smokeSelectable(targetTempF: Int): Boolean = targetTempF <= SMOKE_MAX_TEMP_F
+    }
+
     val formattedCookDuration: String
         get() {
             val start = cookStartTimeMs ?: return "00:00:00"
