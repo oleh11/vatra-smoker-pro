@@ -83,11 +83,7 @@ fun SettingsScreen(
     val showMeatProbes by viewModel.showMeatProbes.collectAsState()
     val appContext = androidx.compose.ui.platform.LocalContext.current
     val liveNotification by viewModel.liveNotification.collectAsState()
-    var notificationsBlocked by remember { mutableStateOf(false) }
-    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        notificationsBlocked = !granted
-        viewModel.setLiveNotification(granted)
-    }
+    val targetAlert by viewModel.targetAlert.collectAsState()
     val appVersion = remember {
         try {
             appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "1.0"
@@ -222,61 +218,23 @@ fun SettingsScreen(
 
             // Ongoing grill status notification
             item {
-                Card(
-                    shape = RoundedCornerShape(28.dp),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp),
-                    colors = CardDefaults.cardColors(containerColor = Charcoal800),
-                    border = BorderStroke(1.dp, Charcoal600),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().padding(16.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = null,
-                            tint = FlameOrange,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Grill Status Notification",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = TextWhite,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = if (notificationsBlocked) {
-                                    "Notifications are blocked. Allow them for this app in Android Settings."
-                                } else {
-                                    "While the grill is on, show grill temp, set temp and smoke level in your notifications."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextGray
-                            )
-                        }
-                        Switch(
-                            checked = liveNotification,
-                            onCheckedChange = { enabled ->
-                                val needsPermission = enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                    ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                                if (needsPermission) {
-                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    notificationsBlocked = false
-                                    viewModel.setLiveNotification(enabled)
-                                }
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = OnAccent,
-                                checkedTrackColor = Accent,
-                                uncheckedTrackColor = Charcoal700
-                            )
-                        )
-                    }
-                }
+                NotificationToggleCard(
+                    title = "Grill Status Notification",
+                    subtitle = "While the grill is on, show grill temp, set temp and smoke level in your notifications.",
+                    checked = liveNotification,
+                    onCheckedChange = viewModel::setLiveNotification
+                )
+            }
+
+            // One-off alert when the set temperature is reached
+            item {
+                NotificationToggleCard(
+                    title = "Target Temperature Alert",
+                    subtitle = "Notify me with a ding when the grill reaches the set temperature. " +
+                        "The grill status notification also shows while the grill is on.",
+                    checked = targetAlert,
+                    onCheckedChange = viewModel::setTargetAlert
+                )
             }
 
             // Meat probes on/off
@@ -426,6 +384,69 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/** A notification switch that asks for the Android permission the first time it is turned on. */
+@Composable
+private fun NotificationToggleCard(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var blocked by remember { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        blocked = !granted
+        onCheckedChange(granted)
+    }
+    Card(
+        shape = RoundedCornerShape(28.dp),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = Charcoal800),
+        border = BorderStroke(1.dp, Charcoal600),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(16.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Notifications,
+                contentDescription = null,
+                tint = FlameOrange,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = TextWhite, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (blocked) "Notifications are blocked. Allow them for this app in Android Settings." else subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextGray
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Switch(
+                checked = checked,
+                onCheckedChange = { enabled ->
+                    val needsPermission = enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    if (needsPermission) {
+                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        blocked = false
+                        onCheckedChange(enabled)
+                    }
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = OnAccent,
+                    checkedTrackColor = Accent,
+                    uncheckedTrackColor = Charcoal700
+                )
+            )
         }
     }
 }

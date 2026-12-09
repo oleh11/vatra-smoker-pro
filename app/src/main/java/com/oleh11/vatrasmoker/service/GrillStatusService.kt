@@ -67,14 +67,14 @@ class GrillStatusService : Service() {
         notifications.cancel(LOST_NOTIFICATION_ID)
         observer?.cancel()
         observer = scope.launch {
-            combine(repo.connectionState, repo.smokerState, repo.liveNotification) { connection, state, enabled ->
-                connection to if (enabled) GrillNotificationContent.from(connection, state) else null
+            combine(repo.connectionState, repo.smokerState, repo.liveNotification, repo.targetAlert) { connection, state, live, alert ->
+                connection to if (live || alert) GrillNotificationContent.from(connection, state) else null
             }.distinctUntilChanged().collect { (connection, content) ->
                 if (content != null) {
                     notifications.notify(NOTIFICATION_ID, build(content))
                 } else {
                     // Say so if the link failed for good, instead of just vanishing mid-cook
-                    if (connection is ConnectionState.Error && repo.liveNotification.value) {
+                    if (connection is ConnectionState.Error && (repo.liveNotification.value || repo.targetAlert.value)) {
                         notifications.notify(
                             LOST_NOTIFICATION_ID,
                             build(GrillNotificationContent("Lost connection to the grill", "Open the app to reconnect."), ongoing = false)

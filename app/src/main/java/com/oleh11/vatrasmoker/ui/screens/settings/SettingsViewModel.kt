@@ -26,6 +26,9 @@ class SettingsViewModel(
     val liveNotification: StateFlow<Boolean> = repository.liveNotification
     fun setLiveNotification(enabled: Boolean) = repository.setLiveNotification(enabled)
 
+    val targetAlert: StateFlow<Boolean> = repository.targetAlert
+    fun setTargetAlert(enabled: Boolean) = repository.setTargetAlert(enabled)
+
     fun setTemperatureUnit(unit: TemperatureUnit) {
         viewModelScope.launch {
             repository.setTemperatureUnit(unit)

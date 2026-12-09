@@ -58,6 +58,14 @@ class SmokerRepositoryImpl(
         prefs.edit().putBoolean("live_notification", enabled).apply()
     }
 
+    private val _targetAlert = MutableStateFlow(prefs.getBoolean("target_alert", false))
+    override val targetAlert: StateFlow<Boolean> = _targetAlert.asStateFlow()
+
+    override fun setTargetAlert(enabled: Boolean) {
+        _targetAlert.value = enabled
+        prefs.edit().putBoolean("target_alert", enabled).apply()
+    }
+
     // The grill and simulator know nothing about the display unit, so it is applied to every update
     @Volatile private var temperatureUnit = TemperatureUnit.FAHRENHEIT
 

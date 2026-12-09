@@ -23,6 +23,8 @@ interface SmokerRepository {
     val changeMessages: Flow<String>
     val liveNotification: StateFlow<Boolean>
     fun setLiveNotification(enabled: Boolean)
+    val targetAlert: StateFlow<Boolean>
+    fun setTargetAlert(enabled: Boolean)
 
     // Diagnostics & Debugging
     val debugLogs: StateFlow<List<String>>

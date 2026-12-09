@@ -27,6 +27,8 @@
     <string name="pellet_low">Low Pellets Alert!</string>
     
     <!-- Notification strings -->
+    <string name="target_channel_name">Target temperature reached</string>
+    <string name="target_channel_desc">Alerts when the grill gets to the set temperature</string>
     <string name="notif_channel_name">Grill status</string>
     <string name="notif_channel_desc">Grill temperature, set temperature and smoke level while the grill is on</string>
 </resources>
